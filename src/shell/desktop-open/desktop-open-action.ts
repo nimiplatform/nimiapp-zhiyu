@@ -4,6 +4,7 @@ import {
   type NimiDesktopOpenResult,
 } from '@nimiplatform/kit/shell/renderer/bridge';
 import type { NimiDesktopOpenIntent } from '@nimiplatform/kit/core/desktop-open';
+import type { NimiShellLocale } from '@nimiplatform/app-shell';
 
 export const ZHIYU_DESKTOP_OPEN_SELECT_PARTNER_ACTION = 'desktop_open_select_partner' as const;
 export const ZHIYU_DESKTOP_OPEN_RUNTIME_SETTINGS_ACTION = 'desktop_open_runtime_settings' as const;
@@ -77,6 +78,7 @@ export async function requestZhiyuDesktopOpenApps(
 
 export async function requestZhiyuDesktopOpenSelectPartner(
   invokeDesktopOpenIntent: ZhiyuDesktopOpenIntentInvoker = openDesktopIntent,
+  language: NimiShellLocale = 'zh',
 ): Promise<ZhiyuDesktopOpenActionResult> {
   try {
     const result = await invokeDesktopOpenIntent(ZHIYU_DESKTOP_OPEN_SELECT_PARTNER_REQUEST);
@@ -86,28 +88,31 @@ export async function requestZhiyuDesktopOpenSelectPartner(
         actionId: ZHIYU_DESKTOP_OPEN_SELECT_PARTNER_ACTION,
         reasonCode: 'desktop-open-accepted',
         actionHint: 'wait_for_desktop_partners',
-        message: 'Nimi Home 已接收请求，请在「聊天与联系人」的伙伴列表中选择伙伴。',
+        message: language === 'en'
+          ? 'Nimi Home received your request. Choose a companion in Chat and Contacts.'
+          : 'Nimi Home 已接收请求，请在「聊天与联系人」的伙伴列表中选择伙伴。',
       };
     }
-    return projectRejectedDesktopOpenResult(result);
+    return projectRejectedDesktopOpenResult(result, language);
   } catch (error) {
-    return projectDesktopOpenFailure(error);
+    return projectDesktopOpenFailure(error, language);
   }
 }
 
 function projectRejectedDesktopOpenResult(
   result: Extract<NimiDesktopOpenResult, { readonly status: 'rejected' }>,
+  language: NimiShellLocale,
 ): ZhiyuDesktopOpenActionResult {
   return {
     state: 'rejected',
     actionId: ZHIYU_DESKTOP_OPEN_SELECT_PARTNER_ACTION,
     reasonCode: result.reasonCode,
     actionHint: result.actionHint,
-    message: desktopOpenReasonCopy(result.reasonCode),
+    message: desktopOpenReasonCopy(result.reasonCode, language),
   };
 }
 
-function projectDesktopOpenFailure(error: unknown): ZhiyuDesktopOpenActionResult {
+function projectDesktopOpenFailure(error: unknown, language: NimiShellLocale): ZhiyuDesktopOpenActionResult {
   const record = error && typeof error === 'object' ? error as Record<string, unknown> : {};
   const reasonCode = normalizeText(record.reasonCode) || 'desktop-open-host-unavailable';
   const actionHint = normalizeText(record.actionHint) || 'check_desktop_runtime_bridge';
@@ -116,26 +121,32 @@ function projectDesktopOpenFailure(error: unknown): ZhiyuDesktopOpenActionResult
     actionId: ZHIYU_DESKTOP_OPEN_SELECT_PARTNER_ACTION,
     reasonCode,
     actionHint,
-    message: desktopOpenReasonCopy(reasonCode),
+    message: desktopOpenReasonCopy(reasonCode, language),
   };
 }
 
-function desktopOpenReasonCopy(reasonCode: string): string {
+function desktopOpenReasonCopy(reasonCode: string, language: NimiShellLocale): string {
+  const en = language === 'en';
   switch (reasonCode) {
     case 'desktop-open-desktop-not-running':
-      return '请先打开 Nimi Home，再前往「聊天与联系人」的伙伴列表选择伙伴。';
+      return en ? 'Open Nimi Home, then choose a companion in Chat and Contacts.'
+        : '请先打开 Nimi Home，再前往「聊天与联系人」的伙伴列表选择伙伴。';
     case 'desktop-open-desktop-not-ready':
-      return 'Nimi Home 正在加载，请稍后重试。';
+      return en ? 'Nimi Home is still loading. Try again in a moment.' : 'Nimi Home 正在加载，请稍后重试。';
     case 'desktop-open-host-unavailable':
     case 'renderer-standard-shell-host-unavailable':
-      return '当前环境无法自动打开 Nimi Home。请手动前往「聊天与联系人」的伙伴列表选择已有伙伴；想认识新角色，可直接使用织羽的「发现角色」。';
+      return en ? 'Open Chat and Contacts in Nimi Home to choose an existing companion. To meet someone new, use Discover characters in Zhiyu.'
+        : '当前环境无法自动打开 Nimi Home。请手动前往「聊天与联系人」的伙伴列表选择已有伙伴。想认识新角色，可直接使用织羽的「发现角色」。';
     case 'desktop-open-bridge-auth-failed':
-      return 'Nimi Home 连接校验失败，请重启 Nimi Home 后重试。';
+      return en ? 'Could not verify the connection to Nimi Home. Restart Nimi Home and try again.'
+        : 'Nimi Home 连接校验失败，请重启 Nimi Home 后重试。';
     case 'desktop-open-intent-invalid':
     case 'desktop-open-target-unsupported':
-      return '当前环境不支持自动打开目标页面。请手动前往 Nimi Home「聊天与联系人」的伙伴列表。';
+      return en ? 'This page can’t open automatically here. Open Chat and Contacts in Nimi Home to choose a companion.'
+        : '当前环境不支持自动打开目标页面。请手动前往 Nimi Home「聊天与联系人」的伙伴列表。';
     default:
-      return '暂时无法自动打开 Nimi Home。请手动前往「聊天与联系人」的伙伴列表。';
+      return en ? 'Could not open Nimi Home. Open Chat and Contacts there to choose a companion.'
+        : '暂时无法自动打开 Nimi Home。请手动前往「聊天与联系人」的伙伴列表。';
   }
 }
 

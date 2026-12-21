@@ -97,6 +97,27 @@ test('Zhiyu desktop_open_select_partner keeps host exception details in diagnost
   assert.doesNotMatch(result.message, /Electron|standard shell|command|nimi\.shell/u);
 });
 
+test('English partner selection localizes acceptance, rejection and transport errors without exposing diagnostics', async () => {
+  const { requestZhiyuDesktopOpenSelectPartner } = await importDesktopOpenActionModule();
+  const accepted = await requestZhiyuDesktopOpenSelectPartner(async () => ({ status: 'accepted' }), 'en');
+  assert.match(accepted.message, /Choose a companion/);
+  for (const reasonCode of [
+    'desktop-open-desktop-not-running', 'desktop-open-desktop-not-ready',
+    'desktop-open-bridge-auth-failed', 'desktop-open-intent-invalid',
+    'desktop-open-target-unsupported', 'unknown',
+  ]) {
+    const result = await requestZhiyuDesktopOpenSelectPartner(async () => ({
+      status: 'rejected', reasonCode, actionHint: 'open_desktop_manually',
+    }), 'en');
+    assert.equal(result.reasonCode, reasonCode);
+    assert.match(result.message, /Nimi Home/);
+    assert.doesNotMatch(result.message, /\p{Script=Han}|desktop-open/u);
+  }
+  const failed = await requestZhiyuDesktopOpenSelectPartner(async () => { throw Error('private detail'); }, 'en');
+  assert.match(failed.message, /Discover characters/);
+  assert.doesNotMatch(failed.message, /private detail/);
+});
+
 test('Zhiyu desktop-open mapping covers only partner-selection gaps', async () => {
   const module = await importDesktopOpenActionModule();
 

@@ -276,6 +276,7 @@ test('C1 editable handoff brief fails closed on empty brief, over-budget brief w
     points: [],
   });
   await assert.rejects(() => submitZhiyuWorkHandoff(valid), /本机任务移交服务/);
+  await assert.rejects(() => submitZhiyuWorkHandoff(valid, undefined, 'en'), /work handoff service.*Nimi Home/);
 });
 
 test('C1 handoff brief and text limits count Unicode code points consistently across renderer and IPC and truncate without splitting surrogate pairs', async () => {

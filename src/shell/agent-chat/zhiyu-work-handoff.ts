@@ -168,10 +168,13 @@ declare global {
 export async function submitZhiyuWorkHandoff(
   payload: ZhiyuHandoffSubmitPayload,
   injectedBridge?: ZhiyuWorkHandoffBridge,
+  language: NimiShellLocale = 'zh',
 ): ReturnType<ZhiyuWorkHandoffBridge['submit']> {
   const bridge = injectedBridge ?? (typeof window !== 'undefined' ? window.__nimiZhiyuWorkHandoff : undefined);
   if (!bridge || typeof bridge.submit !== 'function') {
-    throw new Error('当前织羽运行环境未连接本机任务移交服务，请先在 Nimi Home 中启动并保持连接。');
+    throw new Error(language === 'en'
+      ? 'Zhiyu can’t reach the work handoff service on your PC. Open Zhiyu from Nimi Home and reconnect.'
+      : '当前织羽运行环境未连接本机任务移交服务，请先在 Nimi Home 中启动并保持连接。');
   }
   return bridge.submit(payload);
 }

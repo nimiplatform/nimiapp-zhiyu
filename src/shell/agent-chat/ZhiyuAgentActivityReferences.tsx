@@ -1,5 +1,5 @@
 import { useZhiyuCopy } from '../../production/locale.js';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useAgentActivityReferences } from '@nimiplatform/kit/features/chat/runtime';
 import { AgentActivityReferences } from '@nimiplatform/kit/features/chat/ui';
 import type { NimiAppRuntimeClient, NimiLocalAppActivityClient } from '@nimiplatform/sdk/app';
@@ -22,12 +22,17 @@ function readLiveClient(
 
 export function ZhiyuAgentActivityReferences({ agentHandle, navigationKey }: { readonly agentHandle: string | null | undefined; readonly navigationKey?: number }) {
   const { locale, language } = useZhiyuCopy();
+  // Switching language must not restart the activity subscription.
+  const currentLanguage = useRef(language);
+  currentLanguage.current = language;
   const transportConnected = useZhiyuTransportConnected();
   const contextClient = useZhiyuRuntimeClient();
   const liveClient = readLiveClient(transportConnected, contextClient);
   const resolveClient = useCallback(() => {
     if (liveClient) return liveClient;
-    throw new Error('织羽与主 Runtime 的连接已断开，请重新连接。');
+    throw new Error(currentLanguage.current === 'en'
+      ? 'Zhiyu lost its connection to your PC. Reconnect and try again.'
+      : '织羽与主电脑的连接已断开，请重新连接后再试。');
   }, [liveClient]);
   const activity = useMemo<Pick<NimiLocalAppActivityClient, 'list' | 'subscribe' | 'open'>>(() => ({
     list: async input => {
@@ -42,7 +47,9 @@ export function ZhiyuAgentActivityReferences({ agentHandle, navigationKey }: { r
       void liveClient;
       const current = resolveClient();
       if ('open' in current.activity) return current.activity.open(input);
-      throw new Error('Opening a native App is unavailable in this browser.');
+      throw new Error(currentLanguage.current === 'en'
+        ? 'This browser can’t open the source App. Try again in Zhiyu on your PC.'
+        : '当前浏览器无法打开来源应用，请在电脑版织羽中查看。');
     },
   }), [liveClient, resolveClient]);
   const listReferences = useCallback(async () => {

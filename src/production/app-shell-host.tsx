@@ -60,7 +60,7 @@ export function ZhiyuLanguageProvider({ children, carrier = 'native' }: {
   return <ZhiyuLanguage.Provider value={language}>{children}</ZhiyuLanguage.Provider>;
 }
 
-function readCurrentShellLocale(fallback: NimiShellLocale): NimiShellLocale {
+export function readCurrentShellLocale(fallback: NimiShellLocale): NimiShellLocale {
   const shellLocale = getNimiShell()?.locale;
   if (shellLocale === 'zh' || shellLocale === 'en') return shellLocale;
   if (typeof document !== 'undefined') {

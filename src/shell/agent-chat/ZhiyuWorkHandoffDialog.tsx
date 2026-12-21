@@ -511,7 +511,7 @@ export function ZhiyuWorkHandoffDialog({
     };
 
     try {
-      const res = await submitZhiyuWorkHandoff(payload);
+      const res = await submitZhiyuWorkHandoff(payload, undefined, language);
       if (!isCurrentAttempt()) return;
       if ('error' in res) {
         if (res.error === 'accessDenied') {

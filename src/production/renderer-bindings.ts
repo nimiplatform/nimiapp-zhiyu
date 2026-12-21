@@ -32,6 +32,9 @@ import {
 } from '../shell/desktop-open/desktop-open-action.js';
 import { probeZhiyuRuntimeStatus, serializeRuntimeStatusError } from '../shell/runtime/runtime-status.js';
 import { createZhiyuProductionTurnRequestId } from './turn-request-id.js';
+import { readCurrentShellLocale } from './app-shell-host.js';
+import { zhiyuCopy } from './locale.js';
+import { conversationCopy } from '../shell/agent-chat/conversation-copy.js';
 import { resolveZhiyuProductionAgentCenterBinding } from './agent-center-adapters.js';
 import { subscribeZhiyuAmbientConversation } from '../shell/agent-chat/ambient-conversation-subscription.js';
 import {
@@ -201,6 +204,7 @@ export function createZhiyuProductionBindings(
 ): ZhiyuCanonicalRendererBindings {
   const client = options.client ?? getZhiyuLocalAppClient();
   const transport = clientTransport(client);
+  const language = () => readCurrentShellLocale(kit.localization.language === 'zh' ? 'zh' : 'en');
   return createNimiCanonicalRendererHostBindings({
     scope: kit.scope,
     capabilities: kit.capabilities,
@@ -239,13 +243,13 @@ export function createZhiyuProductionBindings(
             await requestZhiyuDesktopOpenRuntimeSettings();
           },
         } : {}),
-        openDesktopSelectPartner: requestZhiyuDesktopOpenSelectPartner,
+        openDesktopSelectPartner: () => requestZhiyuDesktopOpenSelectPartner(openDesktopIntent, language()),
         ...(typeof window !== 'undefined' && window.__nimiZhiyuConversationOpen ? { openDesktopWorld: async (worldId: string) => {
           const result = await openDesktopIntent({ intent: { kind: 'open-world', worldId } });
-          if (result.status !== 'accepted') throw new Error('暂时无法在 Nimi Home 打开这个世界。');
+          if (result.status !== 'accepted') throw new Error(zhiyuCopy[language()].openWorldFailed);
         }, openDesktopPartner: async (conversationAnchorId: string) => {
           const result = await openDesktopIntent({ intent: { kind: 'open-agent-center', conversationAnchorId } });
-          if (result.status !== 'accepted') throw new Error('暂时无法在 Nimi Home 打开这位伙伴。');
+          if (result.status !== 'accepted') throw new Error(conversationCopy[language()].homePartnerFailed);
         } } : {}),
         ...(isNativeLocalAppClient(client) ? {
           launchAvatar: (input: import('../shell/avatar/avatar-launch-handoff.js').DisplayRequest) =>

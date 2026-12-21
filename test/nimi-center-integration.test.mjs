@@ -497,6 +497,17 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
         embodiment: { async snapshot() { throw new Error('unused'); } },
       };
       const remoteBindings = createZhiyuProductionBindings(rendererHost.facade, { client: remoteClient });
+      const initialLang = document.documentElement.lang;
+      try {
+        document.documentElement.lang = 'en';
+        const english = await remoteBindings.app.commands.openDesktopSelectPartner();
+        assert.match(english.message, /Nimi Home/);
+        assert.doesNotMatch(english.message, /\p{Script=Han}/u);
+        document.documentElement.lang = 'zh-CN';
+        assert.match((await remoteBindings.app.commands.openDesktopSelectPartner()).message, /伙伴/);
+      } finally {
+        document.documentElement.lang = initialLang;
+      }
       assert.equal(remoteBindings.app.commands.openDesktopRuntimeSettings, undefined, 'remote carrier omits unavailable Desktop runtime settings action');
       assert.equal(remoteBindings.app.projection.resolveResourcePackPlacementTarget, undefined, 'remote carrier omits native Resource Pack placement target');
       const remoteHome = await remoteBindings.app.projection.loadHome({
