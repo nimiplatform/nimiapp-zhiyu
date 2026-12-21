@@ -6,7 +6,7 @@ Zhiyu is an independent companion app for Nimi. Discover a character, return to 
 
 ## Development
 
-Use Node 24.24 and pnpm 10.34.9. SDK, Kit and App Shell 0.27.0 and App Tools 0.18.0 are pending publication. To run the candidate now, supply matching archives for these packages and the platform binding through temporary `pnpm-workspace.yaml` overrides, then run `pnpm install`. Keep the overrides and the resulting `pnpm-lock.yaml` local. After publication, remove the overrides and run `pnpm install` from the registry. Commit that lockfile before running frozen installs in CI.
+Use Node 24.24 and pnpm 10.34.9. Run `pnpm install` to install dependencies from the registry, or `pnpm install --frozen-lockfile` in CI.
 
 Sign in to Home, enable Developer Mode, and run `pnpm dev` in this repository. For a registered project use `pnpm dev -- --list-registrations` and `pnpm dev -- --resume <selector>`. Run `pnpm run check`, `pnpm test` and `pnpm run build:electron` to check the desktop app.
 
