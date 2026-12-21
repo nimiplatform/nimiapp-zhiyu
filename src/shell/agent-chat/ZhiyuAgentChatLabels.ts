@@ -1,6 +1,5 @@
 import type { NimiShellLocale } from '@nimiplatform/app-shell';
 import type { ZhiyuEvidence } from '../app/evidence';
-import type { ZhiyuAvatarLaunchAction } from '../avatar/avatar-launch';
 
 export function currentTurnAssistantText(chat: Pick<ZhiyuEvidence['chat'], 'messages' | 'requestId' | 'runtimeTurnId'>): string | null {
   // The transcript's latest assistant may belong to an earlier turn while the
@@ -96,11 +95,6 @@ export function currentPartnerAvatarUrl(evidence: ZhiyuEvidence): string | null 
   return evidence.inventory?.localAgents.find((agent) => agent.agentHandle === selectedHandle)?.avatarUrl ?? null;
 }
 
-export function currentPartnerSubtitle(evidence: ZhiyuEvidence): string {
-  void evidence;
-  return '本地伙伴';
-}
-
 export function agentCenterWorldLabel(evidence: ZhiyuEvidence): string | null {
   void evidence;
   return null;
@@ -188,26 +182,16 @@ export function agentCenterHeaderStateLabel(value: string | null | undefined, la
   return stateDisplayLabel(normalized);
 }
 
-export function avatarStatusMessage(action: ZhiyuAvatarLaunchAction): string {
-  if (action.state === 'ready') {
-    return '在输入框旁选择「显示在桌面」。';
-  }
-  if (action.state === 'blocked') {
-    return '桌面形象展示需要在电脑版织羽中打开。';
-  }
-  return '请先选择伙伴。';
-}
-
-export function partnerInitial(value: string | null | undefined): string {
+export function partnerInitial(value: string | null | undefined, fallback = '本'): string {
   const displayName = normalizedPartnerName(value);
   if (!displayName) {
-    return '本';
+    return fallback;
   }
   const firstLetter = displayName.match(/[A-Za-z]/)?.[0];
   if (firstLetter) {
     return firstLetter.toUpperCase();
   }
-  return Array.from(displayName)[0] || '本';
+  return Array.from(displayName)[0] || fallback;
 }
 
 export function conversationMessagesForDisplay(

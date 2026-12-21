@@ -1,6 +1,7 @@
 import { useZhiyuCopy } from '../../production/locale.js';
 import { Compass } from 'lucide-react';
 import zhiyuLogoImage from '../assets/logo.png';
+import { partnerInitial } from './ZhiyuAgentChatLabels';
 import { ZhiyuPartnerAvatarCard } from './ZhiyuPartnerAvatarCard';
 import type { NimiLocalAppAgentHandle, NimiLocalAppAgentIntroductionClient } from '@nimiplatform/sdk/app';
 
@@ -49,7 +50,7 @@ export function DesktopPresenceRail({
       >
         {agents.length > 0 ? <div className="zhiyu-agent-rail__separator" aria-hidden="true" /> : null}
         {agents.map((agent) => {
-          const displayName = normalizedDisplayName(agent.displayName) ?? currentPartnerName;
+          const displayName = agent.displayName?.trim() || currentPartnerName;
           const isSelectedPartner = hasCurrentPartner && agent.agentHandle === currentAgentHandle;
           const isCurrent = !discovering && isSelectedPartner;
           const canSelect = Boolean(agent.agentHandle) && !isCurrent;
@@ -84,7 +85,7 @@ export function DesktopPresenceRail({
                     aria-hidden="true"
                     referrerPolicy="no-referrer"
                   />
-                ) : partnerInitial(displayName)}
+                ) : partnerInitial(displayName, '?')}
               </button>
               </ZhiyuPartnerAvatarCard>
             </div>
@@ -93,21 +94,4 @@ export function DesktopPresenceRail({
       </div>
     </section>
   );
-}
-
-function normalizedDisplayName(value: string | null | undefined): string | null {
-  const displayName = value?.trim();
-  return displayName || null;
-}
-
-function partnerInitial(value: string | null | undefined): string {
-  const displayName = normalizedDisplayName(value);
-  if (!displayName) {
-    return '?';
-  }
-  const firstLetter = displayName.match(/[A-Za-z]/)?.[0];
-  if (firstLetter) {
-    return firstLetter.toUpperCase();
-  }
-  return Array.from(displayName)[0] || '?';
 }
