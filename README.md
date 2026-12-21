@@ -10,7 +10,11 @@ Use Node 24.24 and pnpm 10.34.9. SDK, Kit and App Shell 0.27.0 and App Tools 0.1
 
 Sign in to Home, enable Developer Mode, and run `pnpm dev` in this repository. For a registered project use `pnpm dev -- --list-registrations` and `pnpm dev -- --resume <selector>`. Run `pnpm run check`, `pnpm test` and `pnpm run build:electron` to check the desktop app.
 
-For Web, use `pnpm dev:web` with an admitted origin and return URL. Use `pnpm build:web` to build the renderer. A development build does not grant access to a computer. Android source is retained outside this beta.
+For a same-computer Web session, run `pnpm dev:web` with Developer Mode enabled in Home. Confirm the project there and open the printed HTTP address.
+
+For a Web session through the official Realm, use `pnpm dev:web -- --realm official`. First fill in the approved HTTPS origin, redirect URI and client ID under `local_development.web` in `nimi.app.yaml` and provide a trusted certificate for that origin. This checkout leaves those official values blank. Sign in through the browser and confirm the source in Home on the primary computer.
+
+Run `pnpm build:web` to build the renderer. Android source is retained outside this beta.
 
 ## Source
 
