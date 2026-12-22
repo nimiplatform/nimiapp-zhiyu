@@ -77,10 +77,10 @@ export function DesktopZhiyuFrame({ host, session }: {
 }) {
   const snapshot = useNimiAppSessionSnapshot(session);
   const handoffDrafts = useDesktopHandoffDrafts(snapshot);
-  if (snapshot.pendingRevocation || snapshot.identity.status !== 'signed-in' || snapshot.runtime.status !== 'connected') {
+  if (snapshot.revoked || snapshot.identity.status !== 'signed-in' || !snapshot.view?.scope || snapshot.view.scope.signal.aborted) {
     return <ZhiyuWindowChrome />;
   }
-  const scope = snapshot.runtime.scope;
+  const { scope, viewKey } = snapshot.view;
   const name = snapshot.identity.user?.displayName;
   const commands: readonly NimiAppCommand[] = session.account.kind === 'home-managed' ? [{
     id: 'zhiyu.account.manage', menu: 'file', group: 'account', order: 10,
@@ -90,7 +90,7 @@ export function DesktopZhiyuFrame({ host, session }: {
   }] : [];
   return (
     <div className="min-h-0 flex-1 overflow-hidden">
-      <ZhiyuNavigationOwner key={scope.viewKey} viewKey={scope.viewKey} runtimeSignal={scope.signal} handoffDrafts={handoffDrafts}>
+      <ZhiyuNavigationOwner key={viewKey} viewKey={viewKey} runtimeSignal={scope.signal} handoffDrafts={handoffDrafts}>
         <ZhiyuFrame host={host} client={scope.client} commands={commands} />
       </ZhiyuNavigationOwner>
     </div>

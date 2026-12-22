@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@nimiplatform/kit/ui';
-import type { NimiAppSession, NimiAppWebView } from '@nimiplatform/app-shell';
+import type { NimiAppSession, NimiAppSessionSnapshot, NimiAppView } from '@nimiplatform/app-shell';
 import type { NimiRendererHostFacadeV1, NimiRendererHostMethodMap } from '@nimiplatform/kit/shell/renderer/host';
 import { ZhiyuFrame } from './surface.js';
 import { ZhiyuNavigationOwner, useZhiyuNavigationOwner } from '../shell/app/navigation.js';
@@ -10,12 +10,18 @@ import { useZhiyuCopy } from './locale.js';
 
 type Host = NimiRendererHostFacadeV1<NimiRendererHostMethodMap>;
 
+export function selectZhiyuWebView(previous: NimiAppView | null, snapshot?: NimiAppSessionSnapshot) {
+  if (!snapshot || snapshot.revoked || !snapshot.view || snapshot.view.scope?.signal.aborted) return null;
+  const { view } = snapshot;
+  return view.scope || previous?.viewKey === view.viewKey ? view : null;
+}
+
 export function ZhiyuWebFrame({
   view,
   host,
   renderSurface,
 }: {
-  view: NimiAppWebView;
+  view: NimiAppView;
   host: Host;
   renderSurface?: ReactNode;
 }) {
@@ -63,16 +69,14 @@ export function ZhiyuRemoteShell({
   readonly renderSurface?: ReactNode;
 }) {
   const snapshot = useNimiAppSessionSnapshot(session);
-  const connectedScope =
-    snapshot.identity.status === 'signed-in' && snapshot.runtime.status === 'connected'
-      ? snapshot.runtime.scope
-      : null;
+  const view = snapshot.revoked ? null : snapshot.view;
+  const connectedScope = view?.scope;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--nimi-app-background)] text-[var(--nimi-text-primary)]">
-      {connectedScope ? (
+      {connectedScope && !connectedScope.signal.aborted ? (
         <div className="min-h-0 flex-1 overflow-hidden">
-          <ZhiyuNavigationOwner key={connectedScope.viewKey} viewKey={connectedScope.viewKey} runtimeSignal={connectedScope.signal}>
+          <ZhiyuNavigationOwner key={view.viewKey} viewKey={view.viewKey} runtimeSignal={connectedScope.signal}>
             <ZhiyuFrame
               host={host}
               client={connectedScope.client}

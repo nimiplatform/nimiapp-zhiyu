@@ -317,9 +317,9 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
           displayName: 'My PC',
         },
         busy: 'none',
-        pendingRevocation: false,
+        revoked: false,
         issue: null,
-        webView: null,
+        get view() { return { viewKey: this.runtime.scope.viewKey, scope: this.runtime.scope }; },
       };
       const mockSession = {
         account: { kind: 'home-managed', openAccountOwner: async () => {} },

@@ -60,7 +60,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
   const { createNimiRendererHostBinding, createNimiRendererThemeController, NimiRendererHostProvider } = await import('@nimiplatform/kit/shell/renderer/host');
   const { resolveSystemScheme, useSystemScheme } = await import('../src/production/system-scheme.ts');
   const { initializeZhiyuLocale, mountBodyNimiShell, ZhiyuLanguageProvider } = await import('../src/production/app-shell-host.tsx');
-  const { ZhiyuRemoteShell, ZhiyuWebFrame } = await import('../src/production/remote-shell.tsx');
+  const { selectZhiyuWebView, ZhiyuRemoteShell, ZhiyuWebFrame } = await import('../src/production/remote-shell.tsx');
   const { RightAgentPanel } = await import('../src/shell/agent-chat/ZhiyuAgentRightPanel.tsx');
 
   const rootEl = document.getElementById('root');
@@ -163,9 +163,9 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
         identity: { status: 'signed-out', user: null, viewKey: 'out' },
         runtime: { status: 'disconnected', scope: null, displayName: null },
         busy: 'none',
-        pendingRevocation: false,
+        revoked: false,
         issue: null,
-        webView: null,
+        view: null,
       };
       const session = {
         account: { kind: 'app-session', signIn: async () => {}, signOut: async () => {} },
@@ -258,7 +258,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
           assert.equal(rootEl.querySelector('button[aria-label="Discover characters"]'), null);
           const runtime = connectedRuntime('desktop');
           runtime.scope.client.agents = { listReferences: async () => [] };
-          await update({ runtime });
+          await update({ runtime, view: { viewKey: runtime.scope.viewKey, scope: runtime.scope } });
           assert.ok(rootEl.querySelector('button[aria-label="Discover characters"]'));
           assert.equal(rootEl.querySelectorAll('header').length, 1);
           const account = item('zhiyu.account.manage');
@@ -270,7 +270,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
           assert.equal(shell.shadowRoot.querySelector('dialog.center').dataset.section, 'account');
           assert.equal(openCenter.mock.callCount(), 1);
           await act(async () => shell.closeCenter());
-          await update({ pendingRevocation: true });
+          await update({ revoked: true, view: null });
           assert.equal(rootEl.hasAttribute('inert'), true);
           assert.equal(rootEl.querySelector('button[aria-label="Discover characters"]'), null);
           assert.doesNotMatch(rootEl.textContent, /Tester/);
@@ -342,13 +342,14 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
         assert.equal(rootEl.querySelector('header'), null);
 
         await act(async () => {
+          const runtime = connectedRuntime('rt-1');
           snapshot = {
             identity: { status: 'signed-in', user: { displayName: 'Tester' }, viewKey: 'in-1' },
-            runtime: connectedRuntime('rt-1'),
+            runtime,
             busy: 'none',
-            pendingRevocation: false,
+            revoked: false,
             issue: null,
-            webView: null,
+            view: { viewKey: runtime.scope.viewKey, scope: runtime.scope },
           };
           for (const listener of [...sessionListeners]) listener();
         });
@@ -384,9 +385,9 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
       snapshot = {
         identity: { status: 'signed-out', user: null, viewKey: 'out' },
         runtime: { status: 'disconnected' },
-        webView: null,
+        view: null,
         busy: 'none',
-        pendingRevocation: false,
+        revoked: false,
         issue: null,
       };
       const unmountWebShell = mountBodyNimiShell(webSession, {
@@ -404,7 +405,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
         React.useEffect(() => {
           const sync = () => {
             const snap = webSession.getSnapshot();
-            setWebView(snap.identity.status === 'signed-in' && !snap.pendingRevocation ? (snap.webView ?? null) : null);
+            setWebView(previous => selectZhiyuWebView(previous, snap));
           };
           sync();
           return webSession.subscribe(sync);
@@ -424,19 +425,22 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
         const webShellEl = document.querySelector('nimi-shell');
         assert.ok(webShellEl?.shadowRoot?.querySelector('[data-shell-part="gate-card"]'), 'signed-out Web gate renders <nimi-shell> gate card');
         assert.ok([...(webShellEl.shadowRoot?.querySelectorAll('a') ?? [])].some(a => a.href === 'https://nimi.ai/apps/zhiyu?from=zhiyu'), 'Web gate links to /apps/zhiyu?from=zhiyu');
-        // Signed-in before first webView still blocks behind <nimi-shell> gate card.
+        // Signed-in before first view still blocks behind <nimi-shell> gate card.
         await transition({
           identity: { status: 'signed-in', user: { displayName: 'Tester' }, viewKey: 'in-1' },
           runtime: { status: 'disconnected' },
-          webView: null,
+          view: null,
           busy: 'none',
-          pendingRevocation: false,
+          revoked: false,
           issue: null,
         });
         assert.ok(webShellEl.shadowRoot?.querySelector('[data-shell-part="gate-card"]'), 'pre-view signed-in Web gate stays in <nimi-shell> gate card');
 
-        // Connected webView consumes #sourceRef= and clears it from window.location.hash.
-        await transition({ ...snapshot, runtime: { status: 'connected', scope }, webView: { viewKey: 'verified-context', scope } });
+        await transition({ ...snapshot, runtime: { status: 'recovering' }, view: { viewKey: 'unopened', scope: null } });
+        assert.equal(mounts, 0, 'an offline view cannot open the first workspace');
+
+        // Connected view consumes #sourceRef= and clears it from window.location.hash.
+        await transition({ ...snapshot, runtime: { status: 'connected', scope }, view: { viewKey: 'verified-context', scope } });
         assert.equal(rootEl.querySelector('nimi-status-pill'), null);
         assert.equal(webShellEl.shadowRoot.querySelector('[data-shell-part="dock-trigger"]')?.dataset.status, 'connected');
         assert.deepEqual(owner.navigation.getSnapshot().current.destination.sourceRef, ref);
@@ -462,7 +466,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
         assert.equal(document.title, '织羽网页版');
 
         // Transient disconnect: real surface stays mounted (0 disposals), textarea stays editable, send button disables.
-        await transition({ ...snapshot, runtime: { status: 'recovering' }, webView: { viewKey: 'verified-context', scope: null } });
+        await transition({ ...snapshot, runtime: { status: 'recovering' }, view: { viewKey: 'verified-context', scope: null } });
         assert.equal(webShellEl.shadowRoot.querySelector('[data-shell-part="dock-trigger"]')?.dataset.status, 'recovering');
         assert.equal(disposals, 0, 'transient disconnect must NOT unmount/dispose the live surface');
         assert.equal(document.querySelector('textarea'), textarea, 'same textarea DOM element stays mounted');
@@ -472,14 +476,14 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
 
         // Reconnect on same viewKey: surface stays mounted, draft preserved, send re-enabled.
         const fresh = { ...scope, viewKey: 'rt-2', signal: new AbortController().signal };
-        await transition({ ...snapshot, runtime: { status: 'connected', scope: fresh }, webView: { viewKey: 'verified-context', scope: fresh } });
+        await transition({ ...snapshot, runtime: { status: 'connected', scope: fresh }, view: { viewKey: 'verified-context', scope: fresh } });
         assert.equal(mounts, 1);
         assert.equal(disposals, 0);
         assert.equal(document.querySelector('textarea').value, 'my unsent draft');
         assert.equal(document.querySelector('[data-transport-connected="true"] button').disabled, false, 'send re-enables on reconnect');
 
         // Hard viewKey change (account switch): strictly disposes old surface and does not hijack back to consumed #sourceRef=.
-        await transition({ ...snapshot, webView: { viewKey: 'other-account-context', scope: fresh } });
+        await transition({ ...snapshot, view: { viewKey: 'other-account-context', scope: fresh } });
         assert.equal(disposals, 1, 'hard viewKey change strictly disposes previous view');
         assert.equal(mounts, 2);
         assert.equal(document.querySelector('textarea').value, '');
@@ -487,7 +491,7 @@ test('Zhiyu dark-mode system scheme sync, unified remote chrome, and floating Ri
 
         // Invalid #sourceRef= hash clears when dismissed.
         dom.window.history.replaceState(null, '', '/#sourceRef=%7B');
-        await transition({ ...snapshot, webView: { viewKey: 'invalid-hash-context', scope: fresh } });
+        await transition({ ...snapshot, view: { viewKey: 'invalid-hash-context', scope: fresh } });
         assert.ok(document.body.textContent.includes('此角色链接无效'));
         const continueBtn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('继续使用织羽'));
         await act(async () => { continueBtn.click(); });

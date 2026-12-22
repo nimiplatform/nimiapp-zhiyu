@@ -3,8 +3,7 @@ import { createRoot } from 'react-dom/client';
 import {
   getNimiShell,
   waitForNimiShell,
-  type NimiAppWebView,
-  type NimiShellElement,
+  type NimiAppView,
 } from '@nimiplatform/app-shell';
 import { NimiThemeProvider, TooltipProvider } from '@nimiplatform/kit/ui';
 import { NimiMotionProvider } from '@nimiplatform/kit/ui/motion';
@@ -14,18 +13,12 @@ import {
   NimiRendererHostProvider,
   type NimiRendererHostMethodMap,
 } from '@nimiplatform/kit/shell/renderer/host';
-import { ZhiyuWebFrame } from '../production/remote-shell.js';
+import { selectZhiyuWebView, ZhiyuWebFrame } from '../production/remote-shell.js';
 import { initializeZhiyuLocale, ZhiyuLanguageProvider } from '../production/app-shell-host.js';
 import { ZhiyuNavigationOwner } from '../shell/app/navigation.js';
 import { resolveSystemScheme, useSystemScheme } from '../production/system-scheme.js';
 import '../styles.css';
 import '../renderer/styles.css';
-
-function readWebView(shell: NimiShellElement | null): NimiAppWebView | null {
-  const snap = shell?.snapshot;
-  if (!snap || snap.identity.status !== 'signed-in' || snap.pendingRevocation) return null;
-  return snap.webView ?? null;
-}
 
 function mountZhiyuHostedWeb() {
   const root = document.getElementById('root')!;
@@ -52,14 +45,15 @@ function mountZhiyuHostedWeb() {
 
   function HostedWebRoot() {
     const scheme = useSystemScheme(themeController);
-    const [webView, setWebView] = useState<NimiAppWebView | null>(() => readWebView(getNimiShell()));
+    const [webView, setWebView] = useState<NimiAppView | null>(() => selectZhiyuWebView(null, getNimiShell()?.snapshot));
 
     useEffect(() => {
       let disposed = false;
       const controller = new AbortController();
       const sync = () => {
         if (disposed) return;
-        setWebView(readWebView(getNimiShell()));
+        const snapshot = getNimiShell()?.snapshot;
+        setWebView(previous => selectZhiyuWebView(previous, snapshot));
       };
       const onRevoked = () => {
         if (disposed) return;

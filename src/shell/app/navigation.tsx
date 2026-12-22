@@ -24,8 +24,8 @@ export function createZhiyuNavigation() {
 // The dialog verifies the sender again before accessing a retained draft.
 export function useDesktopHandoffDrafts(snapshot: NimiAppSessionSnapshot) {
   const [drafts] = useState<ZhiyuHandoffDrafts>(() => ({}));
-  const denied = snapshot.identity.status === 'signed-out' || snapshot.pendingRevocation || isLocalAppConversationAccessDenied(snapshot.issue);
-  const connected = snapshot.runtime.status === 'connected';
+  const denied = snapshot.identity.status === 'signed-out' || snapshot.revoked || isLocalAppConversationAccessDenied(snapshot.issue);
+  const connected = Boolean(snapshot.view?.scope);
   useLayoutEffect(() => {
     if (denied) return clearDesktopHandoffDrafts(drafts);
     if (connected || !drafts.verified) return;

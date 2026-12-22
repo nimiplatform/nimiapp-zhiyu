@@ -637,7 +637,8 @@ test('Desktop connection remount verifies the sender before recovering a pending
     const drafts = useDesktopHandoffDrafts({
       identity: { status: signedOut ? 'signed-out' : connection ? 'signed-in' : 'unavailable' },
       runtime: { status: connection ? 'connected' : 'unavailable' },
-      pendingRevocation: false, issue: null,
+      view: connection ? { viewKey: connection, scope: { viewKey: connection, signal: controller.signal } } : null,
+      revoked: false, issue: null,
     } as Parameters<typeof useDesktopHandoffDrafts>[0]);
     return connection ? React.createElement(ZhiyuNavigationOwner, {
       key: connection, viewKey: connection, runtimeSignal: controller.signal, handoffDrafts: drafts,
