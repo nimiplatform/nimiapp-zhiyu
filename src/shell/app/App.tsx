@@ -836,6 +836,9 @@ export function ZhiyuCanonicalApp(props: { readonly bindings: ZhiyuCanonicalRend
       avatarLaunchFeedback={visibleAvatarFeedback}
       onDismissAvatarLaunchFeedback={() => setAvatarFeedback(null)}
       agentCenterSession={agentCenterSession}
+      speechRoute={agentCenterSnapshot?.reads.sharedAIConfig === 'loaded'
+        ? agentCenterSnapshot.state.sharedAIConfig?.intents.find(intent => intent.capability === 'audio.synthesize')?.route
+        : undefined}
       agentCenterNavigationRef={agentCenterNavigationRef}
       resourcePackPresentation={resourcePackPresentation}
       resourcePackPlacementKey={readyResourcePackPlacementKey}

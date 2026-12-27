@@ -14,7 +14,7 @@ type Props = {
   placement: 'composer' | 'rail';
   readIntroduction: NimiLocalAppAgentIntroductionClient['getIntroduction'];
   onSelect?: () => void;
-  onOpen: (section: 'overview' | 'cognition') => void;
+  onOpen: (section: 'overview' | 'cognition' | 'appearance') => void;
   children: ReactElement;
 };
 
@@ -44,8 +44,11 @@ function PartnerPreview({ agentHandle, name, avatarUrl, placement, readIntroduct
   useEffect(() => { if (!open) cancel(); }, [open]);
   useEffect(() => () => cancel(), []);
   const image = introduction?.referenceImageUrl;
+  const greeting = introduction?.greeting?.trim();
   const topics = introduction?.questionTopics.filter(topic => topic.kind === 'topic' || topic.kind === 'work').slice(-3) ?? [];
-  const go = (section: 'overview' | 'cognition') => { setOpen(false); onOpen(section); };
+  const labels = [...new Set([...(greeting && introduction?.role ? [introduction.role] : []), ...topics.map(topic => topic.text)]
+    .map(value => agentIntroductionDisplayText(value, locale)))].slice(0, 3);
+  const go = (section: 'overview' | 'cognition' | 'appearance') => { setOpen(false); onOpen(section); };
   const openFromKeyboard = () => {
     cancel();
     dismissed.current = false;
@@ -122,11 +125,15 @@ function PartnerPreview({ agentHandle, name, avatarUrl, placement, readIntroduct
         <div className="zhiyu-partner-preview__copy">
           {!image ? <Avatar src={avatarUrl} alt={name} size="md" /> : null}
           <h3>{name}</h3>
-          {introduction?.era ? <p className="zhiyu-partner-preview__muted">{agentIntroductionDisplayText(introduction.era, locale)}</p> : null}
-          {introduction?.voicePreviewUrl ? <VoicePreview key={introduction.voicePreviewUrl} src={introduction.voicePreviewUrl} duration={introduction.voiceSampleDurationSeconds} active={open} /> : null}
-          {introduction?.role ? <p className="zhiyu-partner-preview__intro">{agentIntroductionDisplayText(introduction.role, locale)}</p> : null}
           {introduction?.worldName ? <p className="zhiyu-partner-preview__world"><Globe size={14} aria-hidden />{introduction.worldName}</p> : null}
-          {topics.length ? <div className="zhiyu-partner-preview__topics"><ul>{topics.map(topic => <li key={`${topic.kind}:${topic.text}`}>{agentIntroductionDisplayText(topic.text, locale)}</li>)}</ul></div> : null}
+          {introduction?.era && (!greeting || !introduction.worldName) ? <p className="zhiyu-partner-preview__muted">{agentIntroductionDisplayText(introduction.era, locale)}</p> : null}
+          {greeting ? <blockquote className="zhiyu-partner-preview__intro" aria-label={copy.firstGreeting}>{agentIntroductionDisplayText(greeting, locale)}</blockquote>
+            : introduction?.role ? <p className="zhiyu-partner-preview__intro">{agentIntroductionDisplayText(introduction.role, locale)}</p> : null}
+          {introduction?.voicePreviewUrl ? <div className="zhiyu-partner-preview__voice-line">
+            <VoicePreview key={introduction.voicePreviewUrl} src={introduction.voicePreviewUrl} duration={introduction.voiceSampleDurationSeconds} active={open} />
+            <button type="button" onClick={() => go('appearance')}>{copy.chatVoice}</button>
+          </div> : null}
+          {labels.length ? <div className="zhiyu-partner-preview__topics"><ul>{labels.map(label => <li key={label}>{label}</li>)}</ul></div> : null}
           {loading ? <p role="status" className="zhiyu-partner-preview__muted">{copy.profileLoading}</p> : null}
           {unavailable ? <p role="status" className="zhiyu-partner-preview__muted">{copy.profileFailed} <button type="button" onClick={() => { content.current?.focus(); retry(); }}>{copy.retry}</button></p> : null}
           <div className="zhiyu-partner-preview__actions">
@@ -144,7 +151,12 @@ function VoicePreview({ src, duration, active }: { src: string; duration: number
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { const node = audio.current; if (!active) node?.pause(); return () => { node?.pause(); }; }, [active]);
+  useEffect(() => {
+    const node = audio.current;
+    const stop = () => { if (node && !node.paused) node.pause(); };
+    if (!active) stop();
+    return stop;
+  }, [active]);
   return <div className="zhiyu-partner-preview__voice">
     <audio ref={audio} src={src} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
     <button type="button" aria-pressed={playing} onClick={() => {

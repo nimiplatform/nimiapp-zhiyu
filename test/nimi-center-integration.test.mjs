@@ -201,6 +201,9 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
         { agentHandle: AGENT_B, agentBinding: 'binding-b', displayName: '伙伴乙', avatarUrl: null },
       ];
       const agentConfigure = createAgentConfigureClient();
+      let memoryReads = 0;
+      const inspect = agentConfigure.memory.inspect;
+      agentConfigure.memory.inspect = async () => { memoryReads++; return inspect(); };
       const fakeClient = {
         agents: {
           async listReferences() { return agents; },
@@ -360,6 +363,7 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
         assert.equal(shellEl.shadowRoot?.querySelector('.center-tabs'), null, 'partner-only App renders no Overview tablist');
 
         // 3. Clicking "本地伙伴" inside account dispatches nimi:open-agent-center -> intercepted in-place without mounting .center-agents.
+        const readsBeforeOpening = memoryReads;
         const partnersBtn = shellEl.shadowRoot?.querySelector('.account-action[data-section="agents"]');
         assert.ok(partnersBtn, 'account section exposes Local agents action');
         await act(async () => {
@@ -370,6 +374,8 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
         assert.equal(shellEl.shadowRoot?.querySelector('.center-agents'), null, 'never mounts second embedded AgentCenter');
         assert.equal(navigation.getSnapshot().current.destination.agentHandle, AGENT_A);
 
+        await settle(() => memoryReads > readsBeforeOpening, 'opening the drawer reads current memories after the chat has changed');
+        const readsInDrawer = memoryReads;
         // 4. Explicit partner requests refocus the open panel after the dismissCenter microtask.
         document.body.focus();
         await act(async () => {
@@ -379,6 +385,7 @@ test('Nimi Center in-place handoff, async shell mount, discover preservation, un
         const panelEl = document.querySelector('[data-zhiyu-region="agent-panel"]');
         assert.ok(panelEl && (document.activeElement === panelEl || panelEl.contains(document.activeElement)), 're-trigger focuses open RightAgentPanel');
 
+        assert.equal(memoryReads, readsInDrawer, 'refocusing the same drawer does not reset memory edits');
         // 5. The default command still returns to the current partner from discover.
         await act(async () => {
           await navigation.push({ id: 'discover', agentHandle: AGENT_A, conversationAnchorId: 'anchor-a', query: '' });

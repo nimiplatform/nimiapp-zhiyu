@@ -12,6 +12,20 @@ Zhiyu opens in the language supplied by Nimi Home on desktop. On the web, it fol
 
 In Home, set **Default companion chat app** to Zhiyu. From a companion’s profile or conversation, choose **Open in default chat app**. Any text you carry over arrives as a draft. If you already have a draft, you can append the new text.
 
+## Preview a public character
+
+On supported versions, a public Persona may have a cover, portrait, reference images and a voice sample. Missing media is marked. Listening grants no original recording or voice reuse rights. Conversations use your companion’s own voice settings.
+
+Zhiyu checks the selected edition when opening a profile and before creating a companion. Refresh if the profile has changed. Future edits or withdrawal leave existing companions, conversations and memories unchanged.
+
+## Choose a voice
+
+Open the portrait beside the composer. **Play sample** plays the published clip. **Chat voice** opens this companion’s settings. Choose a speech synthesis model in **Models** if needed. All companions on your account share that model. Each companion has a separate voice.
+
+If you know the original provider preset, check the model and preset in **Appearance** and confirm the selection. For an existing choice, use **Lock to this model**. A different model pauses new speech until you restore the original model or explicitly choose another voice. A personal choice confers no license to a character’s voice.
+
+Use **More actions** on a reply to read it aloud. Cloud speech sends that reply to the provider and may incur charges. **Play voice** replays existing audio without synthesizing it again. You decide separately whether to enable automatic reading.
+
 ## While you chat
 
 - Hover over a portrait or focus it and press the down arrow to see the profile, hear an available voice sample or review memories. Press Esc to close the card. Open Home to explore a full world, create a character or remove a companion.

@@ -18,7 +18,7 @@ type DesktopPresenceRailProps = {
   readonly currentPartnerName: string;
   readonly hasCurrentPartner: boolean;
   readonly readIntroduction: NimiLocalAppAgentIntroductionClient['getIntroduction'];
-  readonly onOpenPartner: (agentHandle: NimiLocalAppAgentHandle, section: 'overview' | 'cognition') => void;
+  readonly onOpenPartner: (agentHandle: NimiLocalAppAgentHandle, section: 'overview' | 'cognition' | 'appearance') => void;
   readonly onOpenCurrentAgent: () => void;
   readonly onSelectAgent: (agentHandle: NimiLocalAppAgentHandle) => void;
 };

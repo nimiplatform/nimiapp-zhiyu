@@ -1,3 +1,4 @@
+import { useSamplePlayback } from './use-sample-playback.js';
 import { conversationCopy } from './conversation-copy.js';
 import type { NimiShellLocale } from '@nimiplatform/app-shell';
 import { useZhiyuCopy } from '../../production/locale.js';
@@ -128,6 +129,7 @@ export type ZhiyuAgentChatSurfaceProps = {
   readonly avatarLaunchFeedback?: ZhiyuAvatarLaunchFeedback | null;
   readonly onDismissAvatarLaunchFeedback?: () => void;
   readonly agentCenterSession: AgentCenterSession | null;
+  readonly speechRoute?: 'local' | 'cloud';
   readonly agentCenterNavigationRef?: { current: AgentCenterNavigation | null };
   readonly resourcePackPresentation: ZhiyuResourcePackPresentationState;
   readonly resourcePackPlacementKey: string | null;
@@ -168,6 +170,7 @@ export function ZhiyuAgentChatSurface({
   avatarLaunchFeedback,
   onDismissAvatarLaunchFeedback,
   agentCenterSession,
+  speechRoute,
   agentCenterNavigationRef,
   resourcePackPresentation,
   resourcePackPlacementKey,
@@ -213,7 +216,6 @@ export function ZhiyuAgentChatSurface({
     }
   };
   const currentPartnerName = currentPartnerDisplayName(evidence, language);
-  const currentPartnerAvatar = currentPartnerAvatarUrl(evidence);
   const hasCurrentPartner = evidence.localAgent.ready;
   const hasLocalPartners = evidence.inventory.localAgents.length > 0;
   const primaryPartnerName = currentPartnerName;
@@ -225,6 +227,7 @@ export function ZhiyuAgentChatSurface({
     [boundClient],
   );
   const { introduction, unavailable: introductionUnavailable, retry: retryIntroduction } = useAgentIntroduction({ agentHandle: hasCurrentPartner && boundClient ? evidence.localAgent.agentHandle : null, getIntroduction: readIntroduction });
+  const currentPartnerAvatar = currentPartnerAvatarUrl(evidence) ?? introduction?.referenceImageUrl ?? null;
   const emptyTitle = hasCurrentPartner
     ? copy.newChat
     : hasLocalPartners
@@ -277,8 +280,12 @@ export function ZhiyuAgentChatSurface({
   const readReceipts = useZhiyuConversationReadReceipts(interactionScope, transportConnected && evidence.auth.ready && !accessDenied ? evidence.conversation.agentHandle : null);
   const messageCopy = useMemo(() => resolveChatCopy({
     ...getMessageInteractionCopy(locale),
+    ...(speechRoute === 'cloud' ? {
+      voiceReadLabel: copy.cloudRead,
+      voiceRegenerateLabel: copy.cloudReadAgain,
+    } : {}),
     composerSendRecordingLabel: language === 'en' ? 'Transcribe and send' : '转写并发送',
-  }), [language, locale]);
+  }), [copy, language, locale, speechRoute]);
   const playback = useLocalAppConversationPlayback({
     agentHandle: evidence.auth.ready && !accessDenied ? evidence.conversation.agentHandle : null,
     conversationAnchorId: evidence.conversation.conversationAnchorId,
@@ -286,6 +293,7 @@ export function ZhiyuAgentChatSurface({
     accessKey: interactionScope,
     onError: onInteractionError,
   });
+  const samples = useSamplePlayback(interactionScope, playback);
   const readPosition = useRef<{ messageId: string; offset: number } | null>(null);
   const historyView = useLocalAppConversationHistory({
     scopeKey: interactionScope,
@@ -613,6 +621,14 @@ export function ZhiyuAgentChatSurface({
   const rightPanelMode: RightPanelMode = destination.panel ? 'agent' : 'closed';
   const activeAgentTab: AgentPanelTab = destination.panel ?? 'overview';
   const isAgentDrawerOpen = !discovery && rightPanelMode !== 'closed';
+  // The conversation outlives the drawer. A completed turn can have
+  // produced new memories since this manager was last visible.
+  useEffect(() => {
+    if (isAgentDrawerOpen && transportConnected && agentCenterSession
+        && agentCenterSession.getSnapshot().phase !== 'loading') {
+      void agentCenterSession.refresh();
+    }
+  }, [agentCenterSession, isAgentDrawerOpen, transportConnected]);
   const layoutRef = useRef<HTMLDivElement>(null);
   const wasAgentDrawerOpenRef = useRef(isAgentDrawerOpen);
   const drawerReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -726,6 +742,7 @@ export function ZhiyuAgentChatSurface({
   };
   return (
     <main
+      {...samples}
       className="zhiyu-agent-chat"
       aria-label={copy.chat}
       data-zhiyu-screen="home"
@@ -751,7 +768,7 @@ export function ZhiyuAgentChatSurface({
             itemKey: agent.agentHandle,
             agentHandle: agent.agentHandle,
             displayName: agent.displayName,
-            avatarUrl: agent.avatarUrl,
+            avatarUrl: agent.agentHandle === evidence.localAgent.agentHandle ? currentPartnerAvatar : agent.avatarUrl,
           }))}
           readIntroduction={readIntroduction}
           onOpenPartner={(handle, section) => { if (handle === evidence.localAgent.agentHandle) openPanel(section); else onSelectLocalAgent(handle, section); }}

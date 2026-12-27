@@ -14,6 +14,7 @@ test('partner previews preserve rail selection, suppress Tab-focus auto-open, op
     HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLButtonElement: dom.window.HTMLButtonElement,
     Element: dom.window.Element, Node: dom.window.Node, NodeFilter: dom.window.NodeFilter, DocumentFragment: dom.window.DocumentFragment,
     MutationObserver: dom.window.MutationObserver, CustomEvent: dom.window.CustomEvent, Event: dom.window.Event,
+    HTMLAudioElement: dom.window.HTMLAudioElement,
     FocusEvent: dom.window.FocusEvent, KeyboardEvent: dom.window.KeyboardEvent, MouseEvent: dom.window.MouseEvent,
     getComputedStyle: dom.window.getComputedStyle, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
@@ -41,11 +42,39 @@ test('partner previews preserve rail selection, suppress Tab-focus auto-open, op
   };
 
   try {
+    await t.test('coordinates sample and message playback without sending another turn or voice request', async () => {
+      const { useSamplePlayback } = await import('../src/shell/agent-chat/use-sample-playback.ts');
+      const log = [];
+      function Surface({ status, scope }) {
+        return React.createElement('main', useSamplePlayback(scope, {
+          state: { status, messageId: 'one' },
+          pause: () => log.push('pause reply'),
+          stop: () => log.push('stop waiting'),
+        }), React.createElement('audio'));
+      }
+      const view = (status, scope = 'agent-A') => act(async () => root.render(React.createElement(Surface, { status, scope })));
+      await view('playing');
+      const audio = document.querySelector('audio');
+      let paused = true;
+      Object.defineProperty(audio, 'paused', { get: () => paused });
+      audio.pause = () => { paused = true; log.push('pause sample'); audio.dispatchEvent(new dom.window.Event('pause')); };
+      const startSample = () => act(async () => { paused = false; audio.dispatchEvent(new dom.window.Event('play')); });
+      await startSample();
+      assert.deepEqual(log, ['pause reply']);
+      await view('paused');
+      await view('playing');
+      assert.equal(paused, true);
+      await view('preparing');
+      await startSample();
+      await view('idle', 'agent-B');
+      assert.deepEqual(log, ['pause reply', 'pause sample', 'stop waiting', 'pause sample']);
+    });
+
     await t.test('preserves rail selection and exact panel targets, and discards late old-partner reads', async () => {
       const reads = [], opens = [], selections = [];
       let finishOld;
-      const introduction = id => ({ worldName: `World ${id}`, role: `Role ${id}`, era: null, greeting: null, referenceImageUrl: id === 'A' ? 'https://assets.example/detail-960.webp' : null,
-        voicePreviewUrl: null, questionTopics: [{ kind: 'role', text: `Role ${id}` }, { kind: 'topic', text: `Topic ${id}` }] });
+      const introduction = id => ({ worldName: `World ${id}`, role: `Role ${id}`, era: 'Une époque', greeting: id === 'B' ? 'Tu es de retour ?' : null, referenceImageUrl: id === 'A' ? 'https://assets.example/detail-960.webp' : null,
+        voicePreviewUrl: id === 'B' ? 'https://assets.example/audio-preview.mp3' : null, questionTopics: [{ kind: 'role', text: `Role ${id}` }, { kind: 'topic', text: `Topic ${id}` }] });
       const reader = async ({ agentHandle }) => {
         reads.push(agentHandle);
         if (agentHandle === 'failed') throw new Error('Introduction unavailable');
@@ -73,6 +102,15 @@ test('partner previews preserve rail selection, suppress Tab-focus auto-open, op
       assert.deepEqual(opens, [['A', 'cognition']]);
       await render('B', 'rail'); await act(async () => trigger().click());
       assert.deepEqual(selections, ['B']); assert.equal(card(), null);
+      await open();
+      assert.equal(card().querySelector('blockquote')?.textContent, 'Tu es de retour ?');
+      assert.equal(card().querySelector('blockquote')?.getAttribute('aria-label'), '初次见面的开场白');
+      assert.deepEqual([...card().querySelectorAll('li')].map(item => item.textContent), ['Role B', 'Topic B']);
+      assert.doesNotMatch(card().textContent, /Role A|Une époque/);
+      assert.equal(card().querySelector('audio').paused, true);
+      await act(async () => [...card().querySelectorAll('button')].find(b => b.textContent === '朗读音色').click());
+      assert.deepEqual(opens.pop(), ['B', 'appearance']);
+      assert.deepEqual(selections, ['B']);
       await open();
       assert.equal(card().querySelector('.zhiyu-partner-preview__art'), null, 'missing detail media must not enlarge the inventory thumbnail');
       await act(async () => [...card().querySelectorAll('button')].find(b => b.textContent === '伙伴中心').click());

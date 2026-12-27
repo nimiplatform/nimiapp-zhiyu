@@ -4,6 +4,12 @@ Zhiyu is an independent companion app for Nimi. Discover a character, return to 
 
 [User guide](NIMI_APP.md) · [中文使用说明](NIMI_APP.zh.md)
 
+## Character discovery
+
+Use the official public catalog and an exact source for each new Persona detail. A matching Runtime and SDK may supply public display renditions and playback audio. A catalog hint never substitutes for a current detail check. Reusing an existing companion opens the original conversation. Discovery never requests author drafts, raw audio, Studio integration access or an update to a private source snapshot.
+
+Use **Chat voice** beside a companion’s sample to open the shared AgentCenter. A personal cloud preset can be locked to a reviewed model. The Runtime enforces that constraint. New cloud readings show a cost notice, while completed voice artifacts replay locally. Public samples never become synthesis inputs or authorization.
+
 ## Development
 
 Use Node 24.24 and pnpm 10.34.9. Run `pnpm install` to install dependencies from the registry, or `pnpm install --frozen-lockfile` in CI.

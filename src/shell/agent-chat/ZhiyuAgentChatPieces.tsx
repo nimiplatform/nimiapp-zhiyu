@@ -56,7 +56,7 @@ export function ComposerAvatarButton({
 }: {
   readonly agentHandle: NimiLocalAppAgentHandle | null;
   readonly readIntroduction: NimiLocalAppAgentIntroductionClient['getIntroduction'];
-  readonly onOpenPartner: (section: 'overview' | 'cognition') => void;
+  readonly onOpenPartner: (section: 'overview' | 'cognition' | 'appearance') => void;
   readonly currentPartnerName: string;
   readonly currentPartnerAvatarUrl: string | null;
   readonly hasCurrentPartner: boolean;
