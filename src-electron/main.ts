@@ -32,6 +32,7 @@ import { createZhiyuConversationDelivery } from './zhiyu-conversation-delivery.j
 import { randomUUID } from 'node:crypto';
 import { resolveZhiyuResourcePackPlacementAgentHandle } from './resource-pack-placement-agent-resolution.js';
 import { registerZhiyuWorkHandoffIpc } from './work-handoff-ipc.js';
+import { zhiyuRendererEntry } from './renderer-entry.js';
 import { zhiyuWindowCommands, zhiyuWindowNames } from './window-chrome.js';
 
 const APP_ID = 'nimi.zhiyu';
@@ -44,9 +45,9 @@ const preloadPath = path.join(currentDir, 'preload.cjs');
 const windowIconPath = path.join(currentDir, process.platform === 'win32' ? 'app-icon.ico' : process.platform === 'darwin' ? 'app-icon-macos.png' : 'app-icon.png');
 const rendererDistIndex = path.join(appRoot, 'dist', 'index.html');
 const rendererDistUrl = pathToFileURL(rendererDistIndex).toString();
-const rendererUrl = app.isPackaged ? '' : readArgument('--nimi-dev-renderer-url')
-  || normalizeText(process.env.NIMI_ZHIYU_ELECTRON_RENDERER_URL);
-const entryUrl = new URL(rendererUrl || rendererDistUrl).href;
+declare const __NIMI_ELECTRON_PRODUCTION__: boolean | undefined;
+const productionBundle = typeof __NIMI_ELECTRON_PRODUCTION__ !== 'undefined' && __NIMI_ELECTRON_PRODUCTION__;
+const entryUrl = zhiyuRendererEntry(process.argv, productionBundle, rendererDistUrl, process.env.NIMI_ZHIYU_ELECTRON_RENDERER_URL);
 const appPackage = JSON.parse(readFileSync(path.join(appRoot, 'package.json'), 'utf8')) as { version: string };
 const chromeHost = createNimiElectronAppChromeHost({
   metadata: { get name() { return app.getName(); }, version: appPackage.version },
@@ -268,11 +269,12 @@ function secureZhiyuWindow(window: BrowserWindow): void {
 }
 
 function allowedRendererUrls(): string[] {
+  if (productionBundle) return [entryUrl];
   const urls = new Set<string>([entryUrl]);
   for (const url of normalizeText(process.env.NIMI_ZHIYU_ELECTRON_ALLOWED_RENDERER_URLS).split(',')) {
     const normalized = normalizeText(url);
     if (normalized) {
-      urls.add(normalized);
+      urls.add(zhiyuRendererEntry([], false, rendererDistUrl, normalized));
     }
   }
   return [...urls];
@@ -284,14 +286,4 @@ function isZhiyuRendererUrl(url: string): boolean {
 
 function normalizeText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function readArgument(name: string): string {
-  return readOptionalArgument(name) || '';
-}
-
-function readOptionalArgument(name: string): string | undefined {
-  const prefix = `${name}=`;
-  const argument = process.argv.find((candidate) => candidate.startsWith(prefix));
-  return argument === undefined ? undefined : normalizeText(argument.slice(prefix.length));
 }
