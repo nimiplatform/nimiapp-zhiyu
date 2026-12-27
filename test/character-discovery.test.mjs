@@ -44,6 +44,13 @@ test('discovery preserves pages and selected source, explicitly connects, handle
   const character = id => ({ sourceRef: { kind: 'personaCharacter', id, worldId: 'world', sourceHash: 'a'.repeat(64), ownerAccountId: 'author' }, displayName: id, summary: 'Public source', worldName: 'World', disposition: '', traits: [], topics: [], connectable: true, existingPartner: null, avatarUrl: null });
   const one = character('One'), two = character('Two');
   two.summary = '一段未经翻译的介绍。';
+  two.traits = ['GENTLE', 'HUMOROUS', 'keeps tapes'];
+  two.avatarUrl = 'https://cdn.example.test/avatar.webp';
+  const media = {
+    profileCoverUrl: 'https://cdn.example.test/cover.webp', portraitUrl: 'https://cdn.example.test/portrait.webp',
+    voicePreviewUrl: 'https://cdn.example.test/audio-preview.mp3', referenceImageUrls: ['https://cdn.example.test/front.webp'], hasUnavailableMedia: false,
+  };
+  let replacement, stillAvailable = true;
   const reads = [], connects = [], reached = [], worlds = [];
   let inventoryKey = 'initial';
   let query = '', exact, returnEmptyForExact = false;
@@ -55,7 +62,7 @@ test('discovery preserves pages and selected source, explicitly connects, handle
       if (input.sourceRef && returnEmptyForExact) {
         return { items: [], nextCursor: '' };
       }
-      const item = input.sourceRef || input.cursor ? two : one;
+      const item = input.sourceRef ? replacement ?? { ...two, sourceRef: input.sourceRef, connectable: stillAvailable, publicMedia: media } : input.cursor ? { ...two, publicMedia: media } : one;
       return { items: [{ ...item, existingPartner: externallyOwned.has(item.sourceRef.id) ? partner : null }],
         nextCursor: input.sourceRef || input.cursor || input.query ? '' : 'page-two' };
     },
@@ -80,29 +87,97 @@ test('discovery preserves pages and selected source, explicitly connects, handle
     assert.deepEqual(reads.map(value => value.cursor), [undefined, 'page-two']);
     await click('Two'); await render();
     assert.equal(selected, characterKey(two));
+    assert.deepEqual(reads.at(-1), { sourceRef: two.sourceRef });
+    assert.equal(document.querySelector('audio')?.getAttribute('src'), media.voicePreviewUrl);
+    assert.equal(document.querySelector('audio')?.getAttribute('controlslist'), 'nodownload');
+    assert.equal(document.querySelector('img[alt="角色封面"]')?.getAttribute('src'), media.profileCoverUrl);
+    assert.equal(document.querySelector('img[alt="角色肖像"]')?.getAttribute('src'), media.portraitUrl);
+    assert.equal(document.querySelector('img[alt="形象参考图 1"]')?.getAttribute('src'), media.referenceImageUrls[0]);
+    assert.equal(cache.get('').items.some(item => item.publicMedia), false);
+    assert.match(document.body.textContent, /温柔 · 幽默 · keeps tapes/);
+    const beforeErrorReads = reads.length;
+    await act(async () => {
+      document.querySelector('img[alt="角色封面"]').dispatchEvent(new dom.window.Event('error'));
+      document.querySelector('.zhiyu-discovery__identity img').dispatchEvent(new dom.window.Event('error'));
+    });
+    assert.equal(document.querySelector('.zhiyu-discovery__identity img'), null);
+    assert.equal(document.querySelector('.zhiyu-discovery__identity .zhiyu-discovery__initial')?.textContent, 'T');
+    assert.equal(document.querySelector('audio')?.getAttribute('src'), media.voicePreviewUrl);
+    assert.match(document.body.textContent, /部分图片暂时没有加载出来/);
+    await click('重新读取素材');
+    assert.deepEqual(reads.slice(beforeErrorReads), [{ sourceRef: two.sourceRef }]);
+    assert.ok(document.querySelector('.zhiyu-discovery__identity img'));
+    assert.ok(document.querySelector('img[alt="角色封面"]'));
+    assert.equal(connects.length, 0);
     await click('在 Home 查看世界'); assert.deepEqual(worlds, ['world']);
+    // Between review and action a matching name can now have a different
+    // edition. Do not use the catalog hint or show the stale sample.
+    replacement = { ...two, sourceRef: { ...two.sourceRef, sourceHash: 'b'.repeat(64) }, publicMedia: media };
+    await click('成为伙伴并聊天');
+    assert.equal(connects.length, 0);
+    assert.equal(document.querySelector('audio'), null);
+    assert.match(document.body.textContent, /这版资料可能已变化/);
+    replacement = undefined;
+    await click('重新读取');
+    assert.ok(document.querySelector('audio'));
+    stillAvailable = false;
+    media.hasUnavailableMedia = true;
+    media.voicePreviewUrl = 'https://cdn.example.test/original.bin?grant=private';
+    await click('成为伙伴并聊天');
+    assert.equal(connects.length, 0);
+    assert.equal(document.querySelector('audio'), null, 'an original file is never offered for playback');
+    assert.match(document.body.textContent, /目前无法成为伙伴/);
+    assert.match(document.body.textContent, /部分图片或试音/);
+    stillAvailable = true;
+    media.hasUnavailableMedia = false;
+    media.voicePreviewUrl = 'https://cdn.example.test/audio-preview.mp3';
     query = 'One'; selected = undefined; await render();
+    assert.equal(document.querySelector('audio'), null);
     query = ''; selected = characterKey(two); await render();
     const beforeRefresh = reads.length;
     externallyOwned.add('One'); inventoryKey = 'partner-added-in-home';
     await render();
-    assert.deepEqual(reads.slice(beforeRefresh).map(value => value.cursor), [undefined, 'page-two']);
+    assert.deepEqual(reads.slice(beforeRefresh), [{ query: '' }, { query: '', cursor: 'page-two' }, { sourceRef: two.sourceRef }]);
     assert.equal(cache.get('').items.length, 2, 'inventory refresh preserves the loaded depth');
     assert.deepEqual(cache.get('').items[0].existingPartner, partner);
     assert.equal(selected, characterKey(two), 'the current detail remains selected');
     query = 'One'; selected = characterKey(one); await render();
     assert.ok(document.body.textContent.includes('已是你的伙伴'), 'another cached query is refreshed when revisited');
+    assert.deepEqual(reads.at(-1), { sourceRef: one.sourceRef }, 'reopening a partner verifies the current public edition');
+    assert.equal(document.querySelector('audio')?.getAttribute('src'), media.voicePreviewUrl);
+    assert.equal(document.querySelector('img[alt="角色封面"]')?.getAttribute('src'), media.profileCoverUrl);
+    assert.equal(document.querySelector('audio').preload, 'metadata');
+    assert.match(document.body.textContent, /初遇时的设定/);
+    returnEmptyForExact = true;
+    selected = undefined; await render();
+    selected = characterKey(one); await render();
+    assert.equal(document.querySelector('audio'), null);
+    assert.equal(document.querySelector('img[alt="角色封面"]'), null);
+    assert.match(document.body.textContent, /你仍可继续聊天/);
+    assert.match(document.body.textContent, /重新读取公开名片/);
+    await click('继续聊天');
+    assert.deepEqual(reached.splice(0), [partner], 'private chat is accessible even without public media');
+    assert.equal(connects.length, 0);
+    returnEmptyForExact = false;
+    await click('重新读取公开名片');
+    assert.equal(document.querySelector('audio')?.getAttribute('src'), media.voicePreviewUrl);
+    assert.equal(connects.length, 0, 'refreshing a profile never issues a new connection');
     query = ''; selected = characterKey(two); await render();
     const readsBeforeSwitch = reads.length;
     language = 'en'; await render();
     assert.ok(document.body.textContent.includes(two.summary));
     assert.equal(reads.length, readsBeforeSwitch);
+    assert.equal(cache.get('').items[1].publicMedia, undefined);
+    assert.ok(document.querySelector('audio'));
+    replacement = { ...two, publicMedia: { ...media, voicePreviewUrl: '', hasUnavailableMedia: true } };
     await click('Become companions and chat'); assert.deepEqual(connects[0].sourceRef, two.sourceRef);
     language = 'zh'; await render();
     assert.ok(document.body.textContent.includes('正在进入…'));
     assert.equal(connects.length, 1);
     await act(async () => finish({ partner, created: true })); assert.deepEqual(reached, [partner]);
     await render(); assert.ok(document.body.textContent.includes('已是你的伙伴'));
+    assert.equal(document.querySelector('audio'), null, 'connecting must not restore an obsolete preview');
+    replacement = undefined;
     exact = two.sourceRef;
     externallyOwned.add('Two');
     await render();
@@ -119,7 +194,13 @@ test('discovery preserves pages and selected source, explicitly connects, handle
     assert.equal(document.body.textContent.includes('正在核实来自 Home 的角色'), false, 'must not spin forever on verifying copy');
     returnEmptyForExact = false;
     await click('重新读取');
-    assert.ok(document.body.textContent.includes('Two'), 'retry button re-fetches exact lookup');
+    assert.equal(document.querySelector('h2').textContent, 'Two', 'retry button re-fetches exact lookup');
+    replacement = { ...two, sourceRef: { ...two.sourceRef, ownerAccountId: 'other' }, publicMedia: media };
+    exact = { ...two.sourceRef };
+    await render();
+    assert.match(document.body.textContent, /无法核实/);
+    assert.equal(document.querySelector('audio'), null);
+    replacement = undefined;
     const originalList = client.listCharacters;
     client.listCharacters = async () => { throw Object.assign(new Error('Internal details'), { reasonCode: 'LOCAL_APP_ACCESS_DENIED' }); };
     exact = { ...one.sourceRef, id: 'denied' };
